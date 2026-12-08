@@ -27,6 +27,7 @@ a{color:#16161A}a:hover{color:#C2410C}
 <a href="#learn" style="text-decoration: none">What they learn</a>
 <a href="#robot" style="text-decoration: none">The robot</a>
 <a href="#kits" style="text-decoration: none">Kits</a>
+<a href="simulator.html" style="text-decoration: none">Simulator</a>
 <a href="#faq" style="text-decoration: none">FAQ</a>
 <a href="#waitlist" style="text-decoration: none; background: #16161A; color: #FFFFFF; padding: 11px 18px; border-radius: 999px">Join the waitlist</a>
 </div>
@@ -40,18 +41,18 @@ a{color:#16161A}a:hover{color:#C2410C}
 <p style="margin: 24px 0 0; font-size: 19px; color: #4A4A55; max-width: 520px">Gyzmo isn't a toy that lifts a sweet. It's a six-joint arm with real gearboxes, real motors and real code, sized for a desk and made to be taken apart again.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px">
 <a href="#waitlist" style="text-decoration: none; background: #C2410C; color: #FFFFFF; font-weight: 600; padding: 15px 24px; border-radius: 999px">Join the waitlist</a>
-<a href="#learn" style="text-decoration: none; border: 1.5px solid #16161A; font-weight: 600; padding: 13.5px 22px; border-radius: 999px">See what they learn</a>
+<a href="simulator.html" style="text-decoration: none; border: 1.5px solid #16161A; font-weight: 600; padding: 13.5px 22px; border-radius: 999px">Try the simulator</a>
 </div>
 </div>
-<img src="images/hero.jpg" alt="Gyzmo robot arm on its base, with the tool rack holding a spare gripper" style="flex: 1 1 440px; min-width: 0; width: 100%; aspect-ratio: 5 / 4; object-fit: cover; background: #F3F1EC; border-radius: 20px; display: block">
+<img src="images/hero.jpg" alt="Gyzmo lowering onto its second gripper in the tool rack, with the first gripper already parked" style="flex: 1 1 440px; min-width: 0; width: 100%; aspect-ratio: 5 / 4; object-fit: cover; background: #F3F1EC; border-radius: 20px; display: block">
 </section>
 
 <section style="max-width: 1160px; margin: 0 auto; padding: 0 32px 72px">
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); border-top: 1px solid #16161A; border-bottom: 1px solid #E6E3DC">
 <div style="padding: 22px 20px 22px 0"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">6 joints</div><div style="font-size: 14px; color: #5B5B66">Moves like an industrial arm</div></div>
-<div style="padding: 22px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">750 mm</div><div style="font-size: 14px; color: #5B5B66">Reach across a whole desk</div></div>
-<div style="padding: 22px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">2 grippers</div><div style="font-size: 14px; color: #5B5B66">Swaps them by itself</div></div>
-<div style="padding: 22px 0 22px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">Talks back</div><div style="font-size: 14px; color: #5B5B66">Voice control, works offline</div></div>
+<div style="padding: 22px 20px 22px 0"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">750 mm</div><div style="font-size: 14px; color: #5B5B66">Reach across a whole desk</div></div>
+<div style="padding: 22px 20px 22px 0"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">2 grippers</div><div style="font-size: 14px; color: #5B5B66">Swaps them by itself</div></div>
+<div style="padding: 22px 20px 22px 0"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">Talks back</div><div style="font-size: 14px; color: #5B5B66">Voice control, works offline</div></div>
 </div>
 </section>
 
@@ -86,7 +87,7 @@ a{color:#16161A}a:hover{color:#C2410C}
 
 <section id="robot" style="max-width: 1160px; margin: 0 auto; padding: 96px 32px">
 <div style="display: flex; flex-wrap: wrap; gap: 56px; align-items: center; margin-bottom: 96px">
-<img loading="lazy" src="images/toolchanger.jpg" alt="Gyzmo parking a gripper in its tool rack" style="flex: 1 1 440px; min-width: 0; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #F3F1EC; border-radius: 20px; display: block">
+<video src="video/gyzmo_tool_change.mp4" poster="images/video_poster.jpg" autoplay muted loop playsinline aria-label="Animation: Gyzmo parks gripper A in its rack and picks up gripper B" style="flex: 1 1 440px; min-width: 0; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #F3F1EC; border-radius: 20px; display: block"></video>
 <div style="flex: 1 1 400px; min-width: 0">
 <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #C2410C">TOOL CHANGER</div>
 <h2 style="margin: 14px 0 16px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; line-height: 1.1; letter-spacing: -0.03em">It changes its own hands.</h2>
@@ -102,6 +103,19 @@ a{color:#16161A}a:hover{color:#C2410C}
 <p style="margin: 0; color: #4A4A55">The AI can only pick from safe, checked skills like move, pick, place and change tool, so a misheard word never becomes a wild swing.</p>
 </div>
 <img loading="lazy" src="images/frontpanel.jpg" alt="The front of the Gyzmo base: touchscreen, emergency stop button and cooling vents" style="flex: 1 1 440px; min-width: 0; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #F3F1EC; border-radius: 20px; display: block">
+</div>
+</section>
+
+<section id="simulator" style="background: #F3F1EC">
+<div style="max-width: 1160px; margin: 0 auto; padding: 96px 32px; display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<div style="flex: 1 1 360px; min-width: 0">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #C2410C">FREE SIMULATOR</div>
+<h2 style="margin: 14px 0 16px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; line-height: 1.1; letter-spacing: -0.03em">Program it before you build it.</h2>
+<p style="margin: 0 0 16px; color: #4A4A55">Snap together Scratch-style blocks and watch a 3D Gyzmo do it: pick up blocks, build towers, sort things into a bin and swap its own grippers. It runs in the browser, with nothing to install.</p>
+<p style="margin: 0 0 28px; color: #4A4A55">Mistakes are part of it. Reach too far, hit the table or grab a ball with the wrong gripper, and Gyzmo tells you why.</p>
+<a href="simulator.html" style="display: inline-block; text-decoration: none; background: #16161A; color: #FFFFFF; font-weight: 600; padding: 15px 24px; border-radius: 999px">Open the simulator</a>
+</div>
+<a href="simulator.html" style="flex: 1.3 1 480px; min-width: 0; display: block"><img loading="lazy" src="images/simulator.jpg" alt="The Gyzmo simulator: coloured code blocks on the left, the 3D robot arm swapping grippers on the right" style="width: 100%; display: block; border-radius: 16px; border: 1px solid #E6E3DC"></a>
 </div>
 </section>
 
@@ -121,23 +135,23 @@ a{color:#16161A}a:hover{color:#C2410C}
 
 <section id="kits" style="max-width: 1160px; margin: 0 auto; padding: 96px 32px">
 <h2 style="margin: 0 0 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 44px; letter-spacing: -0.03em">Pick how much you build.</h2>
-<p style="margin: 0 0 48px; color: #4A4A55; max-width: 560px">Schools with a 3D printer can print the parts as a class project. Everyone else can start with the parts in the box.</p>
+<p style="margin: 0 0 48px; color: #4A4A55; max-width: 560px">Schools with a 3D printer can print the parts as a class project. Everyone else can start with the parts in the box. Prices include VAT.</p>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px">
 <div style="border: 1px solid #E6E3DC; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
 <div style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Design files</div>
-<div style="font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">€[PRICE]</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">€59</div>
 <p style="margin: 0; color: #4A4A55; font-size: 15px">Print-ready files for every part, the parts list with links, and the build guide.</p>
 <ul style="margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.9"><li>Ready-made printer plates</li><li>Editable CAD files</li><li>You source the parts</li></ul>
 </div>
 <div style="border: 2px solid #16161A; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Classroom kit</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: #16161A; color: #FFFFFF; padding: 4px 10px; border-radius: 999px">MOST POPULAR</div></div>
-<div style="font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">€[PRICE]</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><div style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Classroom kit</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: #16161A; color: #FFFFFF; padding: 4px 10px; border-radius: 999px">BEST FOR SCHOOLS</div></div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">€1,699</div>
 <p style="margin: 0; color: #4A4A55; font-size: 15px">Every motor, board, bearing and screw, sorted by build step. Your class prints the rest.</p>
 <ul style="margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.9"><li>All electronics and motors</li><li>Both gripper heads' hardware</li><li>Design files included</li></ul>
 </div>
 <div style="border: 1px solid #E6E3DC; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
 <div style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Built and tested</div>
-<div style="font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">€[PRICE]</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">€3,999</div>
 <p style="margin: 0; color: #4A4A55; font-size: 15px">Assembled, calibrated and ready to code on day one. For teaching programming first.</p>
 <ul style="margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.9"><li>Both grippers and the rack</li><li>Voice and screen set up</li><li>Ships ready to plug in</li></ul>
 </div>

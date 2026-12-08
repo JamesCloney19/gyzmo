@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gyzmo simulator — program the arm with blocks</title>
+<meta name="description" content="Drag Scratch-style blocks to program a 3D Gyzmo robot arm: pick up blocks, swap grippers and sort objects, right in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 30 30%27 fill=%27none%27 stroke=%27%23C2410C%27 stroke-width=%273%27 stroke-linecap=%27round%27%3E%3Ccircle cx=%277%27 cy=%2724%27 r=%273.5%27/%3E%3Cpath d=%27M7 20.5 L12 10%27/%3E%3Ccircle cx=%2712%27 cy=%279%27 r=%272.5%27/%3E%3Cpath d=%27M14 8 L22 6 l4 -3 M22 6 l4 3%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:#16161A;font:15px/1.5 Inter,system-ui,sans-serif}
+a{color:#16161A}a:hover{color:#C2410C}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid #E6E3DC;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand b{font:700 22px 'Space Grotesk',sans-serif;letter-spacing:-.02em}
+.brand span{font:500 12px 'JetBrains Mono',monospace;color:#C2410C;text-transform:uppercase;letter-spacing:.06em;margin-left:6px}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,select{font:600 14px Inter,sans-serif;border-radius:999px;border:1.5px solid #16161A;background:#fff;color:#16161A;padding:9px 16px;cursor:pointer;min-height:40px}
+button:disabled{opacity:.45;cursor:default}
+#run{background:#2E9E5B;border-color:#2E9E5B;color:#fff;display:flex;align-items:center;gap:8px}
+#stop{background:#16161A;color:#fff}
+.main{display:flex;height:calc(100% - 66px);min-height:560px}
+#blocks{flex:1 1 55%;min-width:0;position:relative}
+.side{flex:1 1 45%;min-width:0;display:flex;flex-direction:column;border-left:1px solid #E6E3DC;background:#F3F1EC}
+#view{flex:1 1 auto;position:relative;min-height:300px}
+#view canvas{display:block;width:100%;height:100%}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:500 14px 'JetBrains Mono',monospace;color:#5B5B66}
+#toast{position:absolute;left:16px;right:16px;bottom:16px;padding:12px 16px;border-radius:12px;background:#16161A;color:#fff;font-size:14px;display:none}
+#toast.err{background:#B42318}
+.panel{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid #E6E3DC;background:#fff}
+.screen{grid-column:1/-1;margin:12px;padding:12px 14px;border-radius:12px;background:#12151B;color:#E8EDF5;font:500 13px 'JetBrains Mono',monospace;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}
+.screen .say{grid-column:1/-1;color:#FFB089;min-height:20px}
+.screen .k{color:#8D97A8;font-size:11px;display:block}
+.joints{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:0 12px 12px}
+.joints div{background:#F3F1EC;border-radius:8px;padding:6px 4px;text-align:center;font:500 12px 'JetBrains Mono',monospace}
+.joints div span{display:block;color:#5B5B66;font-size:10px}
+@media (max-width:860px){.main{flex-direction:column;height:auto}.side{order:-1;border-left:none;border-bottom:1px solid #E6E3DC}#view{height:46vh}#blocks{height:70vh;flex:none}}
+</style>
+<script src="vendor/blockly/blockly_compressed.js"></script>
+<script src="vendor/blockly/blocks_compressed.js"></script>
+<script src="vendor/blockly/javascript_compressed.js"></script>
+<script src="vendor/blockly/en.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/controls/OrbitControls.js":"./vendor/three/OrbitControls.js"}}</script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html" aria-label="Gyzmo home">
+<svg width="28" height="28" viewBox="0 0 30 30" fill="none" stroke="#16161A" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="24" r="3.5"/><path d="M7 20.5 L12 10"/><circle cx="12" cy="9" r="2.5"/><path d="M14 8 L22 6"/><path d="M22 6 l4 -3 M22 6 l4 3"/></svg>
+<b>gyzmo</b><span>Simulator</span></a>
+<div class="bar">
+<label for="examples" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Load an example</label>
+<select id="examples">
+<option value="">Load an example…</option>
+<option value="stack">Stack the blocks</option>
+<option value="sort">Sort everything into the bin</option>
+<option value="ball">Swap grippers, grab the ball</option>
+<option value="wave">Wave hello</option>
+</select>
+<label for="speed" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Simulation speed</label>
+<select id="speed"><option value="1">1× speed</option><option value="2" selected>2× speed</option><option value="4">4× speed</option></select>
+<button id="reset" type="button">Reset</button>
+<button id="stop" type="button" disabled>Stop</button>
+<button id="run" type="button" disabled><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1v14M3 2h9l-2 3.5 2 3.5H3" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>Run</button>
+</div>
+</header>
+<div class="main">
+<div id="blocks"></div>
+<div class="side">
+<div id="view"><div id="loading">Loading the robot…</div><div id="toast" role="status"></div></div>
+<div class="panel">
+<div class="screen" aria-live="polite">
+<div class="say" id="say">Ready. Snap blocks under “when ⚑ clicked”, then press Run.</div>
+<div><span class="k">TOOL</span><span id="s-tool">Gripper A</span></div>
+<div><span class="k">HOLDING</span><span id="s-hold">nothing</span></div>
+<div><span class="k">GRIPPER</span><span id="s-open">30 mm</span></div>
+<div><span class="k">X</span><span id="s-x">0</span></div>
+<div><span class="k">Y</span><span id="s-y">0</span></div>
+<div><span class="k">Z</span><span id="s-z">0</span></div>
+</div>
+<div class="joints" id="joints"></div>
+</div>
+</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------------------------------------------------------------- scene
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xF3F1EC);
+const camera = new THREE.PerspectiveCamera(32, 1, 10, 20000);
+camera.up.set(0, 0, 1);
+camera.position.set(1750, -1200, 1050);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(250, 120, 20); controls.enableDamping = true; controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c6, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(250, -500, 2600); sun.target.position.set(150, 100, 0);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -900, right: 900, top: 900, bottom: -900, near: 100, far: 4000 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.5;
+scene.add(sun, sun.target);
+function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(r.height, 1); camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view);
+
+// ---------------------------------------------------------------- robot model
+const D2R = Math.PI / 180;
+let K, BENCH = -116;
+const groups = {};
+function makeGroup(name, meshes, bin, scale) {
+  const g = new THREE.Group(); g.matrixAutoUpdate = false;
+  for (const m of meshes) {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Int16Array(bin, m.pos, m.n * 3), f = new Float32Array(m.n * 3);
+    for (let i = 0; i < f.length; i++) f[i] = pos[i] * scale;
+    geo.setAttribute('position', new THREE.BufferAttribute(f, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bin, m.nrm, m.n * 3), 3, true));
+    geo.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(bin, m.idx, m.t * 3) : new Uint16Array(bin, m.idx, m.t * 3), 1));
+    const c = new THREE.Color().setRGB(m.color[0], m.color[1], m.color[2], THREE.SRGBColorSpace);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.05 }));
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+  g.name = name; scene.add(g); groups[name] = g; return g;
+}
+const M4 = () => new THREE.Matrix4();
+const T = (x, y, z) => M4().makeTranslation(x, y, z);
+const Rx = a => M4().makeRotationX(a * D2R), Ry = a => M4().makeRotationY(a * D2R), Rz = a => M4().makeRotationZ(a * D2R);
+const mul = (...ms) => ms.reduce((a, b) => a.clone().multiply(b));
+function chain(q) {
+  const L1 = Rz(q[0]);
+  const L2 = mul(L1, T(0, 0, K.H_J2), Ry(-q[1]));
+  const L3 = mul(L2, T(K.A2, 0, 0), Ry(-q[2]));
+  const L4 = mul(L3, T(K.X4, 0, 0), Rx(q[3]));
+  const L5 = mul(L4, T(K.D4 - K.X4, 0, 0), Ry(-q[4]));
+  const L6 = mul(L5, T(K.X6, 0, 0), Rx(q[5]));
+  const LT = mul(L6, T(K.OUT_GAP + 8, 0, 0), Ry(90));
+  return [L1, L2, L3, L4, L5, L6, LT];
+}
+const col = (m, i) => new THREE.Vector3().setFromMatrixColumn(m, i);
+const tcpOf = LT => col(LT, 3).add(col(LT, 2).multiplyScalar(K.TCP));
+let RACK, slotMat;
+
+// ---------------------------------------------------------------- state
+const S = { q: [0, 40, -70, 0, -60, 0], tool: 'A', open: 30, held: null, heads: { A: 'robot', B: 'slot' }, speed: 2, stop: false, running: false, pct: 100 };
+const OBJ = {};   // name -> {mesh, w (grip width), h (height), round}
+function setOpen(o) {
+  S.open = o;
+  for (const h of ['A', 'B']) {
+    const d = (o - 30) / 2;
+    groups[`head${h}_sideA`].userData.off = d; groups[`head${h}_sideB`].userData.off = -d;
+  }
+}
+function placeRobot() {
+  const L = chain(S.q);
+  ['turret', 'upper_arm', 'forearm_root', 'forearm', 'wrist', 'flange', 'master'].forEach((n, i) => { groups[n].matrix.copy(L[Math.min(i, 6)]); });
+  groups.master.matrix.copy(L[6]);
+  for (const h of ['A', 'B']) {
+    const base = S.heads[h] === 'robot' ? L[6] : slotMat(h === 'A' ? 0 : 1);
+    groups[`head${h}_body`].matrix.copy(base);
+    groups[`head${h}_sideA`].matrix.copy(mul(base, T(S.heads[h] === 'robot' ? groups[`head${h}_sideA`].userData.off || 0 : 0, 0, 0)));
+    groups[`head${h}_sideB`].matrix.copy(mul(base, T(S.heads[h] === 'robot' ? groups[`head${h}_sideB`].userData.off || 0 : 0, 0, 0)));
+  }
+  if (S.held) { const o = OBJ[S.held]; o.mesh.matrix.copy(mul(L[6], o.rel)); }
+  for (const g of Object.values(groups)) g.matrixWorldNeedsUpdate = true;
+  status(L);
+}
+
+// ---------------------------------------------------------------- IK
+function residual(q, pO, zd, xd) {
+  const LT = chain(q)[6];
+  const o = col(LT, 3), z = col(LT, 2), x = col(LT, 0);
+  return [(o.x - pO.x) / 10, (o.y - pO.y) / 10, (o.z - pO.z) / 10, (z.x - zd.x) * 10, (z.y - zd.y) * 10, (z.z - zd.z) * 10, (x.x - xd.x) * 10, (x.y - xd.y) * 10, (x.z - xd.z) * 10];
+}
+function solve6(A, b) {      // Gaussian elimination
+  const n = 6, M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+    [M[i], M[p]] = [M[p], M[i]];
+    const d = M[i][i] || 1e-12;
+    for (let r = 0; r < n; r++) if (r !== i) { const f = M[r][i] / d; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; }
+  }
+  return M.map((r, i) => r[n] / (r[i] || 1e-12));
+}
+const clampQ = q => q.map((v, i) => Math.min(K.LIM[i][1] - 1e-3, Math.max(K.LIM[i][0] + 1e-3, v)));
+function ikFrom(q0, pO, zd, xd) {
+  let q = clampQ(q0.slice()), r = residual(q, pO, zd, xd), e = r.reduce((s, v) => s + v * v, 0), lam = 1e-2;
+  for (let it = 0; it < 120 && e > 1e-10; it++) {
+    const J = [];
+    for (let j = 0; j < 6; j++) { const qq = q.slice(); qq[j] += 1e-3; const rr = residual(qq, pO, zd, xd); J.push(rr.map((v, k) => (v - r[k]) / 1e-3)); }
+    const JtJ = [...Array(6)].map((_, a) => [...Array(6)].map((_, b) => J[a].reduce((s, v, k) => s + v * J[b][k], 0) + (a === b ? lam : 0)));
+    const g = [...Array(6)].map((_, a) => -J[a].reduce((s, v, k) => s + v * r[k], 0));
+    const dq = solve6(JtJ, g);
+    const qn = clampQ(q.map((v, i) => v + Math.max(-20, Math.min(20, dq[i]))));
+    const rn = residual(qn, pO, zd, xd), en = rn.reduce((s, v) => s + v * v, 0);
+    if (en < e) { q = qn; r = rn; e = en; lam = Math.max(lam / 3, 1e-6); } else { lam *= 4; if (lam > 1e6) break; }
+  }
+  const LT = chain(q)[6];
+  return { q, pos: col(LT, 3).distanceTo(pO), dir: col(LT, 2).distanceTo(zd) + col(LT, 0).distanceTo(xd) };
+}
+// target the tool-frame origin pO with tool z along zd and tool x along xd
+function ik(pO, zd = new THREE.Vector3(0, 0, -1), xd = new THREE.Vector3(1, 0, 0), quick = false) {
+  if (quick) { const r = ikFrom(S.q, pO, zd, xd); if (r.pos < 0.5 && r.dir < 0.01) return r.q; }
+  const a = Math.atan2(pO.y, pO.x) / D2R;
+  const seeds = [S.q, [a, 20, -60, 0, -60, 0], [a, 45, -30, 0, -90, 0], [a, 10, -100, 0, 0, 0], [a, 25, -90, 180, 0, 0]];
+  let best = null;
+  for (const s of seeds) {
+    const r = ikFrom(s, pO, zd, xd);
+    const travel = r.q.reduce((t, v, i) => t + Math.abs(v - S.q[i]), 0);
+    const score = r.pos + 100 * r.dir + travel * 0.002;
+    if (!best || score < best.score) best = { ...r, score };
+  }
+  if (best.pos > 1.5 || best.dir > 0.02) return null;
+  return best.q;
+}
+const DOWN = new THREE.Vector3(0, 0, -1);
+function radialX(x, y, extra = 0) { const a = Math.atan2(y, x) + Math.PI / 2 + extra * D2R; return new THREE.Vector3(Math.cos(a), Math.sin(a), 0); }
+
+// ---------------------------------------------------------------- motion
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function check() { if (S.stop) throw new Error('__stop__'); }
+const frame = () => new Promise(r => requestAnimationFrame(r));
+async function animateQ(qs, degPerSec = 80) {
+  // qs: list of joint vectors to pass through
+  for (const qt of qs) {
+    const q0 = S.q.slice(), d = Math.max(...qt.map((v, i) => Math.abs(v - q0[i])));
+    const dur = Math.max(d / (degPerSec * (S.pct / 100) * S.speed), 0.05) * 1000;
+    const t0 = performance.now();
+    while (true) {
+      check(); await frame();
+      let t = Math.min((performance.now() - t0) / dur, 1);
+      if (qs.length === 1) t = t * t * (3 - 2 * t);
+      S.q = q0.map((v, i) => v + (qt[i] - v) * t);
+      safety(); placeRobot();
+      if (t >= 1) break;
+    }
+  }
+}
+function safety() {
+  const L = chain(S.q), tcp = tcpOf(L[6]), fl = col(L[6], 3);
+  const low = S.tool ? Math.min(tcp.z, fl.z) : fl.z;
+  if (low < BENCH + 2) { fail('Bump! The gripper hit the table. Try a higher z.'); }
+  for (const p of [fl, S.tool ? tcp : fl]) if (Math.abs(p.x) < 225 && Math.abs(p.y) < 185 && p.z < 15) fail('Bump! That would hit Gyzmo’s own base.');
+}
+class RobotError extends Error {}
+function fail(msg) { throw new RobotError(msg); }
+function needIK(p, xd, what) { const q = ik(p, DOWN, xd); if (!q) fail(`I can’t reach ${what}. Try somewhere closer to the arm.`); return q; }
+// straight-line move of the tool-frame origin
+async function lineTo(pO, xd, steps = 0) {
+  const L = chain(S.q), from = col(L[6], 3);
+  const n = steps || Math.max(2, Math.ceil(from.distanceTo(pO) / 15));
+  const save = S.q.slice(), qs = [];
+  for (let i = 1; i <= n; i++) {
+    const p = from.clone().lerp(pO, i / n);
+    const q = ik(p, DOWN, xd, i > 1); if (!q) { S.q = save; fail('That path goes out of reach.'); }
+    qs.push(q); S.q = q;
+  }
+  S.q = save;
+  await animateQ(qs, 60);
+}
+function tcpToOrigin(p) { return p.clone().add(new THREE.Vector3(0, 0, K.TCP)); }   // tool pointing down
+function curX() { return col(chain(S.q)[6], 0).setZ(0).normalize(); }
+
+// ---------------------------------------------------------------- world objects
+const LOC = {
+  'spot 1': [430, -160], 'spot 2': [430, 0], 'spot 3': [430, 160],
+  'pad 1': [560, 40], 'pad 2': [545, 175], 'bin': [555, -150], 'home': null,
+};
+const BIN = { x: 555, y: -150, in: 92, wall: 4, h: 36 };
+function addBox(w, d, h, color, x, y, z, cast = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+  m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m;
+}
+function makeWorld() {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0xEDEAE3, roughness: 0.95 }));
+  floor.position.z = BENCH; floor.receiveShadow = true; scene.add(floor);
+  // bin
+  const c = 0x3B6EA8, b = BIN, o = b.in / 2 + b.wall / 2;
+  addBox(b.in + 2 * b.wall, b.in + 2 * b.wall, 3, c, b.x, b.y, BENCH + 1.5);
+  addBox(b.wall, b.in + 2 * b.wall, b.h, c, b.x - o, b.y, BENCH + b.h / 2);
+  addBox(b.wall, b.in + 2 * b.wall, b.h, c, b.x + o, b.y, BENCH + b.h / 2);
+  addBox(b.in, b.wall, b.h, c, b.x, b.y - o, BENCH + b.h / 2);
+  addBox(b.in, b.wall, b.h, c, b.x, b.y + o, BENCH + b.h / 2);
+  // pads and spots
+  for (const [name, col_] of [['pad 1', 0xC2410C], ['pad 2', 0x2E9E5B]]) { const [x, y] = LOC[name]; const m = addBox(70, 70, 1, col_, x, y, BENCH + 0.5, false); m.material.transparent = true; m.material.opacity = 0.35; label(name.replace('pad', 'Pad'), x + 62, y, col_); }
+  for (const s of ['spot 1', 'spot 2', 'spot 3']) { const [x, y] = LOC[s]; const ring = new THREE.Mesh(new THREE.RingGeometry(24, 27, 40), new THREE.MeshBasicMaterial({ color: 0xB8B2A6 })); ring.position.set(x, y, BENCH + 0.6); scene.add(ring); label(s.replace('spot', 'Spot'), x - 62, y, 0x7A7468); }
+  label('Bin', BIN.x + 82, BIN.y, 0x3B6EA8);
+}
+function label(text, x, y, color) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72;
+  const g = cv.getContext('2d'); g.font = '600 40px Inter, sans-serif'; g.fillStyle = '#' + color.toString(16).padStart(6, '0'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 36);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  sp.scale.set(110, 31, 1); sp.position.set(x, y, BENCH + 14); scene.add(sp);
+}
+const START = {
+  'red block': { at: 'spot 1', color: 0xD93B2B, w: 30, h: 30 },
+  'blue block': { at: 'spot 2', color: 0x2F6FD6, w: 30, h: 30 },
+  'yellow block': { at: 'spot 3', color: 0xF2B705, w: 30, h: 30 },
+  'green ball': { xy: [340, -250], color: 0x2E9E5B, w: 36, h: 36, round: true },
+};
+function resetObjects() {
+  for (const [name, s] of Object.entries(START)) {
+    let o = OBJ[name];
+    if (!o) {
+      const geo = s.round ? new THREE.SphereGeometry(s.w / 2, 32, 20) : new THREE.BoxGeometry(s.w, s.w, s.h);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.45 }));
+      mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh);
+      o = OBJ[name] = { mesh, w: s.w, h: s.h, round: !!s.round };
+    }
+    const [x, y] = s.xy || LOC[s.at];
+    o.mesh.matrix.makeTranslation(x, y, BENCH + s.h / 2);
+  }
+}
+const objPos = n => new THREE.Vector3().setFromMatrixPosition(OBJ[n].mesh.matrix);
+function supportTop(x, y, ignore) {     // highest surface under (x, y)
+  let top = BENCH;
+  if (Math.abs(x - BIN.x) < BIN.in / 2 && Math.abs(y - BIN.y) < BIN.in / 2) top = BENCH + 3;
+  for (const [n, o] of Object.entries(OBJ)) {
+    if (n === ignore || n === S.held) continue;
+    const p = objPos(n);
+    if (Math.abs(p.x - x) < (o.w + 20) / 2 && Math.abs(p.y - y) < (o.w + 20) / 2) top = Math.max(top, p.z + o.h / 2);
+  }
+  return top;
+}
+function locXY(name) {
+  if (OBJ[name]) { const p = objPos(name); return [p.x, p.y]; }
+  const v = LOC[name]; if (!v) fail(`I don’t know where “${name}” is.`); return v;
+}
+
+// ---------------------------------------------------------------- robot API used by the blocks
+const fmt = v => Math.round(v);
+const api = {
+  async tick() { check(); await sleep(0); },
+  async wait(s) { const end = performance.now() + (s * 1000) / S.speed; while (performance.now() < end) { check(); await frame(); } },
+  async home() { await animateQ([[0, 40, -70, 0, -60, 0]]); },
+  async setJoint(j, deg) { const q = S.q.slice(); q[j] = deg; const l = K.LIM[j]; if (deg < l[0] || deg > l[1]) fail(`Joint ${j + 1} only turns from ${l[0]}° to ${l[1]}°.`); await animateQ([q]); },
+  async changeJoint(j, d) { await api.setJoint(j, S.q[j] + d); },
+  async moveXYZ(x, y, z) {
+    if (!S.tool) fail('Fit a tool first: use “change tool to”.');
+    const xd = radialX(x, y);
+    const q = needIK(tcpToOrigin(new THREE.Vector3(x, y, BENCH + z)), xd, `x ${fmt(x)}, y ${fmt(y)}, z ${fmt(z)}`);
+    await animateQ([q]);
+  },
+  async moveBy(dx, dy, dz) {
+    const p = tcpOf(chain(S.q)[6]);
+    await lineTo(tcpToOrigin(new THREE.Vector3(p.x + dx, p.y + dy, p.z + dz)), curX());
+  },
+  async moveAbove(name) {
+    if (name === 'home') return api.home();
+    if (!S.tool) fail('Fit a tool first: use “change tool to”.');
+    const [x, y] = locXY(name);
+    const top = supportTop(x, y, name) + (OBJ[name] ? OBJ[name].h : 0);
+    const hang = S.held ? OBJ[S.held].h : 0;
+    const q = needIK(tcpToOrigin(new THREE.Vector3(x, y, Math.max(top, BENCH + 40) + 70 + hang)), radialX(x, y), name);
+    await animateQ([q]);
+  },
+  async gripTo(target) {
+    if (!S.tool) fail('There’s no gripper fitted.');
+    target = Math.max(4, Math.min(52, target));
+    const L = chain(S.q), tcp = tcpOf(L[6]);
+    // closing on something?
+    let catchN = null;
+    if (!S.held && target < S.open) {
+      for (const [n, o] of Object.entries(OBJ)) {
+        const p = objPos(n);
+        if (Math.hypot(p.x - tcp.x, p.y - tcp.y) < 12 && Math.abs(p.z - tcp.z) < o.h / 2 + 6 && o.w > target && o.w < S.open + 0.1) { catchN = n; break; }
+      }
+    }
+    const stopAt = catchN ? OBJ[catchN].w : target, from = S.open, dur = Math.abs(stopAt - from) / (40 * S.speed) * 1000 + 80, t0 = performance.now();
+    if (S.held && target > S.open) release();
+    while (true) { check(); await frame(); const t = Math.min((performance.now() - t0) / dur, 1); setOpen(from + (stopAt - from) * t); placeRobot(); if (t >= 1) break; }
+    if (catchN) {
+      const o = OBJ[catchN];
+      if (o.round && S.tool === 'A') { await api.gripTo(40); fail('The ball slipped out! Round things need gripper B (the V-groove one).'); }
+      S.held = catchN; o.rel = mul(L[6].clone().invert(), o.mesh.matrix);
+    }
+    placeRobot();
+  },
+  async open() { await api.gripTo(52); },
+  async close() { await api.gripTo(4); },
+  async pickUp(name) {
+    if (!OBJ[name]) fail(`There’s no ${name}.`);
+    if (!S.tool) fail('Fit a gripper first: use “change tool to”.');
+    if (S.held === name) return;
+    if (S.held) fail(`I’m already holding the ${S.held}. Place it first.`);
+    const o = OBJ[name], p = objPos(name);
+    if (o.w > 52) fail(`The ${name} is too wide for the gripper.`);
+    await api.moveAbove(name);
+    await api.open();
+    const xd = curX();
+    await lineTo(tcpToOrigin(new THREE.Vector3(p.x, p.y, p.z + 2)), xd);
+    await api.close();
+    await lineTo(tcpToOrigin(new THREE.Vector3(p.x, p.y, p.z + 80)), xd);
+  },
+  async placeOn(name) {
+    if (!S.held) fail('I’m not holding anything to place.');
+    if (name === S.held) fail('I can’t put something on top of itself!');
+    const o = OBJ[S.held];
+    const [x, y] = locXY(name);
+    await api.moveAbove(name);
+    const top = supportTop(x, y, null);
+    const xd = curX();
+    await lineTo(tcpToOrigin(new THREE.Vector3(x, y, top + o.h / 2 + 2)), xd);
+    await api.open();
+    const p = tcpOf(chain(S.q)[6]);
+    await lineTo(tcpToOrigin(new THREE.Vector3(p.x, p.y, p.z + 70)), xd);
+  },
+  async changeTool(want) {
+    if (S.tool === want) return;
+    if (S.held) fail('Put down what you’re holding before changing tools.');
+    if (S.tool) await dock(S.tool);
+    if (want) await fetchTool(want);
+  },
+  say(text, secs) { say(String(text)); },
+  holding: () => !!S.held,
+  holdingName: () => S.held || 'nothing',
+  tool: () => S.tool ? `gripper ${S.tool}` : 'none',
+  pos(axis) { const p = tcpOf(chain(S.q)[6]); return fmt(axis === 'z' ? p.z - BENCH : p[axis]); },
+  joint: j => fmt(S.q[j]),
+  isAt(obj, place) { if (!OBJ[obj] || S.held === obj) return false; const [x, y] = locXY(place); const p = objPos(obj); return Math.hypot(p.x - x, p.y - y) < 40; },
+  setSpeed(p) { S.pct = Math.max(10, Math.min(100, p)); },
+};
+function release() {
+  const n = S.held; if (!n) return;
+  S.held = null;
+  const o = OBJ[n], p = objPos(n);
+  const rest = supportTop(p.x, p.y, n) + o.h / 2;
+  const m = new THREE.Matrix4().makeTranslation(p.x, p.y, rest);
+  if (!o.round) { const e = new THREE.Euler().setFromRotationMatrix(o.mesh.matrix); m.multiply(new THREE.Matrix4().makeRotationZ(e.z)); }
+  o.mesh.matrix.copy(m);
+}
+// tool changing: same waypoints as the tested CAD plan (rack slot 1 = gripper A, slot 2 = gripper B)
+const XD_RACK = new THREE.Vector3(1, 0, 0);
+async function dock(h) {
+  const xs = RACK.xs[h === 'A' ? 0 : 1], z = RACK.z_mate + RACK.Z_MATE, yo = RACK.y - 66;
+  say(`Parking gripper ${h} in the rack…`);
+  await animateQ([needIK(new THREE.Vector3(xs, yo, z + 60), XD_RACK, 'the tool rack')]);
+  await lineTo(new THREE.Vector3(xs, yo, z), XD_RACK);
+  await lineTo(new THREE.Vector3(xs, RACK.y, z), XD_RACK);
+  S.heads[h] = 'slot'; S.tool = null; setOpen(30); placeRobot(); await api.wait(0.3);
+  await lineTo(new THREE.Vector3(xs, RACK.y, z + 40), XD_RACK);
+}
+async function fetchTool(h) {
+  const xs = RACK.xs[h === 'A' ? 0 : 1], z = RACK.z_mate + RACK.Z_MATE, yo = RACK.y - 66;
+  say(`Picking up gripper ${h}…`);
+  const p = col(chain(S.q)[6], 3);
+  if (p.y > RACK.y - 120 && p.z > z) await lineTo(new THREE.Vector3(xs, RACK.y, z + 40), XD_RACK);
+  else await animateQ([needIK(new THREE.Vector3(xs, RACK.y, z + 40), XD_RACK, 'the tool rack')]);
+  await lineTo(new THREE.Vector3(xs, RACK.y, z), XD_RACK);
+  S.heads[h] = 'robot'; S.tool = h; setOpen(30); placeRobot(); await api.wait(0.3);
+  await lineTo(new THREE.Vector3(xs, yo, z), XD_RACK);
+  await lineTo(new THREE.Vector3(xs, yo, z + 60), XD_RACK);
+  say(`Gripper ${h} fitted.`);
+}
+
+// ---------------------------------------------------------------- status panel
+const $ = id => document.getElementById(id);
+const jEl = $('joints'); jEl.innerHTML = [1, 2, 3, 4, 5, 6].map(i => `<div><span>J${i}</span><b id="j${i}">0°</b></div>`).join('');
+function status(L) {
+  const p = tcpOf(L[6]);
+  $('s-x').textContent = fmt(p.x); $('s-y').textContent = fmt(p.y); $('s-z').textContent = fmt(p.z - BENCH);
+  $('s-tool').textContent = S.tool ? `Gripper ${S.tool}` : 'none';
+  $('s-hold').textContent = S.held || 'nothing';
+  $('s-open').textContent = `${fmt(S.open)} mm`;
+  S.q.forEach((v, i) => $(`j${i + 1}`).textContent = `${fmt(v)}°`);
+}
+function say(t) { $('say').textContent = t; }
+let toastT;
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 6000); }
+
+// ---------------------------------------------------------------- load
+(async () => {
+  const [man, bin] = await Promise.all([fetch('sim/gyzmo_mesh.json').then(r => r.json()), fetch('sim/gyzmo_mesh.bin').then(r => r.arrayBuffer())]);
+  K = man.kin; RACK = man.rack;
+  slotMat = i => mul(T(RACK.xs[i], RACK.y, RACK.z_mate + RACK.Z_MATE), Rx(180));
+  for (const [n, meshes] of Object.entries(man.groups)) makeGroup(n, meshes, bin, man.scale);
+  groups.base.matrix.identity(); groups.pedestal.matrix.identity(); groups.rack.matrix.identity();
+  const bb = new THREE.Box3().setFromObject(groups.pedestal); BENCH = Math.round(bb.min.z);
+  makeWorld(); resetObjects(); setOpen(30); placeRobot();
+  $('loading').remove(); $('run').disabled = false;
+  window.__gyzmoReady = true;
+})().catch(e => { $('loading').textContent = 'Could not load the robot model. ' + e.message; });
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+// ---------------------------------------------------------------- run / stop / reset (blocks side wires these)
+window.gyzmo = {
+  api, S,
+  async run(code) {
+    if (S.running) return;
+    S.running = true; S.stop = false; $('run').disabled = true; $('stop').disabled = false; $('reset').disabled = true;
+    try {
+      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+      await new AsyncFunction('api', code)(api);
+      say('Done!');
+    } catch (e) {
+      if (e.message === '__stop__') say('Stopped.');
+      else if (e instanceof RobotError) { say(e.message); toast(e.message, true); }
+      else { console.error(e); toast('Something went wrong: ' + e.message, true); }
+    } finally {
+      S.running = false; $('run').disabled = false; $('stop').disabled = true; $('reset').disabled = false;
+    }
+  },
+  stop() { S.stop = true; },
+  reset() {
+    S.q = [0, 40, -70, 0, -60, 0]; S.tool = 'A'; S.heads = { A: 'robot', B: 'slot' }; S.held = null; S.pct = 100;
+    resetObjects(); setOpen(30); placeRobot(); say('Ready. Snap blocks under “when ⚑ clicked”, then press Run.');
+  },
+  setSpeed(x) { S.speed = x; },
+};
+</script>
+
+<script>
+// ---------------------------------------------------------------- blocks (Scratch-style, Blockly zelos renderer)
+const C = { motion: '#4C97FF', grip: '#9966FF', tools: '#CF63CF', look: '#5CB1D6', events: '#FFBF00', control: '#FFAB19', sense: '#5CB1D6', ops: '#59C059', vars: '#FF8C1A' };
+const PLACES = [['spot 1', 'spot 1'], ['spot 2', 'spot 2'], ['spot 3', 'spot 3'], ['pad 1', 'pad 1'], ['pad 2', 'pad 2'], ['bin', 'bin'], ['home', 'home']];
+const THINGS = [['red block', 'red block'], ['blue block', 'blue block'], ['yellow block', 'yellow block'], ['green ball', 'green ball']];
+const TARGETS = THINGS.concat(PLACES.filter(p => p[0] !== 'home'));
+const JOINTS = [1, 2, 3, 4, 5, 6].map(i => [`J${i}`, String(i - 1)]);
+const num = (name, v) => ({ type: 'input_value', name, check: 'Number' });
+Blockly.defineBlocksWithJsonArray([
+  { type: 'g_flag', message0: 'when %1 clicked', args0: [{ type: 'field_label_serializable', text: '⚑' }], nextStatement: null, colour: C.events, hat: 'cap', tooltip: 'Run the blocks below when you press Run' },
+  { type: 'g_home', message0: 'go home', previousStatement: null, nextStatement: null, colour: C.motion },
+  { type: 'g_above', message0: 'move above %1', args0: [{ type: 'field_dropdown', name: 'P', options: TARGETS.concat([['home', 'home']]) }], previousStatement: null, nextStatement: null, colour: C.motion },
+  { type: 'g_xyz', message0: 'move to x %1 y %2 z %3', args0: [num('X'), num('Y'), num('Z')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.motion, tooltip: 'Millimetres. z is height above the table.' },
+  { type: 'g_by', message0: 'move by x %1 y %2 z %3', args0: [num('X'), num('Y'), num('Z')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.motion },
+  { type: 'g_joint_to', message0: 'turn joint %1 to %2 degrees', args0: [{ type: 'field_dropdown', name: 'J', options: JOINTS }, num('D')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.motion },
+  { type: 'g_joint_by', message0: 'turn joint %1 by %2 degrees', args0: [{ type: 'field_dropdown', name: 'J', options: JOINTS }, num('D')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.motion },
+  { type: 'g_speed', message0: 'set speed to %1 %%', args0: [num('S')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.motion },
+  { type: 'g_open', message0: 'open gripper', previousStatement: null, nextStatement: null, colour: C.grip },
+  { type: 'g_close', message0: 'close gripper', previousStatement: null, nextStatement: null, colour: C.grip },
+  { type: 'g_grip', message0: 'set gripper to %1 mm', args0: [num('W')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.grip },
+  { type: 'g_pick', message0: 'pick up %1', args0: [{ type: 'field_dropdown', name: 'O', options: THINGS }], previousStatement: null, nextStatement: null, colour: C.grip },
+  { type: 'g_place', message0: 'place on %1', args0: [{ type: 'field_dropdown', name: 'P', options: TARGETS }], previousStatement: null, nextStatement: null, colour: C.grip },
+  { type: 'g_tool', message0: 'change tool to %1', args0: [{ type: 'field_dropdown', name: 'T', options: [['gripper A (flat)', 'A'], ['gripper B (V-groove)', 'B']] }], previousStatement: null, nextStatement: null, colour: C.tools },
+  { type: 'g_park', message0: 'put tool back in rack', previousStatement: null, nextStatement: null, colour: C.tools },
+  { type: 'g_say', message0: 'show %1 on screen', args0: [{ type: 'input_value', name: 'T' }], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.look },
+  { type: 'g_wait', message0: 'wait %1 seconds', args0: [num('S')], inputsInline: true, previousStatement: null, nextStatement: null, colour: C.control },
+  { type: 'g_forever', message0: 'forever %1 %2', args0: [{ type: 'input_dummy' }, { type: 'input_statement', name: 'DO' }], previousStatement: null, colour: C.control },
+  { type: 'g_holding', message0: 'holding something?', output: 'Boolean', colour: C.sense },
+  { type: 'g_holding_what', message0: 'thing I’m holding', output: 'String', colour: C.sense },
+  { type: 'g_tool_now', message0: 'tool fitted', output: 'String', colour: C.sense },
+  { type: 'g_pos', message0: 'gripper %1 position', args0: [{ type: 'field_dropdown', name: 'A', options: [['x', 'x'], ['y', 'y'], ['z', 'z']] }], output: 'Number', colour: C.sense },
+  { type: 'g_jointval', message0: 'joint %1 angle', args0: [{ type: 'field_dropdown', name: 'J', options: JOINTS }], output: 'Number', colour: C.sense },
+  { type: 'g_isat', message0: '%1 is on %2 ?', args0: [{ type: 'field_dropdown', name: 'O', options: THINGS }, { type: 'field_dropdown', name: 'P', options: TARGETS }], output: 'Boolean', colour: C.sense },
+]);
+const G = javascript.javascriptGenerator, O = javascript.Order;
+const v = (b, n, d = '0') => G.valueToCode(b, n, O.NONE) || d;
+const q = s => JSON.stringify(s);
+Object.assign(G.forBlock, {
+  g_flag: () => '',
+  g_home: () => 'await api.home();\n',
+  g_above: b => `await api.moveAbove(${q(b.getFieldValue('P'))});\n`,
+  g_xyz: b => `await api.moveXYZ(${v(b, 'X')}, ${v(b, 'Y')}, ${v(b, 'Z')});\n`,
+  g_by: b => `await api.moveBy(${v(b, 'X')}, ${v(b, 'Y')}, ${v(b, 'Z')});\n`,
+  g_joint_to: b => `await api.setJoint(${b.getFieldValue('J')}, ${v(b, 'D')});\n`,
+  g_joint_by: b => `await api.changeJoint(${b.getFieldValue('J')}, ${v(b, 'D')});\n`,
+  g_speed: b => `api.setSpeed(${v(b, 'S', '100')});\n`,
+  g_open: () => 'await api.open();\n',
+  g_close: () => 'await api.close();\n',
+  g_grip: b => `await api.gripTo(${v(b, 'W', '30')});\n`,
+  g_pick: b => `await api.pickUp(${q(b.getFieldValue('O'))});\n`,
+  g_place: b => `await api.placeOn(${q(b.getFieldValue('P'))});\n`,
+  g_tool: b => `await api.changeTool(${q(b.getFieldValue('T'))});\n`,
+  g_park: () => 'await api.changeTool(null);\n',
+  g_say: b => `api.say(${v(b, 'T', "''")});\nawait api.wait(0.6);\n`,
+  g_wait: b => `await api.wait(${v(b, 'S', '1')});\n`,
+  g_forever: b => `while (true) {\nawait api.tick();\n${G.statementToCode(b, 'DO')}}\n`,
+  g_holding: () => ['api.holding()', O.FUNCTION_CALL],
+  g_holding_what: () => ['api.holdingName()', O.FUNCTION_CALL],
+  g_tool_now: () => ['api.tool()', O.FUNCTION_CALL],
+  g_pos: b => [`api.pos(${q(b.getFieldValue('A'))})`, O.FUNCTION_CALL],
+  g_jointval: b => [`api.joint(${b.getFieldValue('J')})`, O.FUNCTION_CALL],
+  g_isat: b => [`api.isAt(${q(b.getFieldValue('O'))}, ${q(b.getFieldValue('P'))})`, O.FUNCTION_CALL],
+});
+G.INFINITE_LOOP_TRAP = 'await api.tick();\n';
+const sh = (type, inputs = {}) => ({ kind: 'block', type, inputs: Object.fromEntries(Object.entries(inputs).map(([k, n]) => [k, { shadow: { type: 'math_number', fields: { NUM: n } } }])) });
+const toolbox = { kind: 'categoryToolbox', contents: [
+  { kind: 'category', name: 'Events', colour: C.events, contents: [{ kind: 'block', type: 'g_flag' }] },
+  { kind: 'category', name: 'Motion', colour: C.motion, contents: [
+    { kind: 'block', type: 'g_home' }, { kind: 'block', type: 'g_above' },
+    sh('g_xyz', { X: 450, Y: 0, Z: 120 }), sh('g_by', { X: 0, Y: 0, Z: 50 }),
+    sh('g_joint_to', { D: 30 }), sh('g_joint_by', { D: 15 }), sh('g_speed', { S: 50 }) ] },
+  { kind: 'category', name: 'Gripper', colour: C.grip, contents: [
+    { kind: 'block', type: 'g_pick' }, { kind: 'block', type: 'g_place' },
+    { kind: 'block', type: 'g_open' }, { kind: 'block', type: 'g_close' }, sh('g_grip', { W: 30 }) ] },
+  { kind: 'category', name: 'Tools', colour: C.tools, contents: [{ kind: 'block', type: 'g_tool' }, { kind: 'block', type: 'g_park' }] },
+  { kind: 'category', name: 'Looks', colour: C.look, contents: [{ kind: 'block', type: 'g_say', inputs: { T: { shadow: { type: 'text', fields: { TEXT: 'Hello!' } } } } }] },
+  { kind: 'category', name: 'Control', colour: C.control, contents: [
+    sh('g_wait', { S: 1 }), { kind: 'block', type: 'controls_repeat_ext', inputs: { TIMES: { shadow: { type: 'math_number', fields: { NUM: 3 } } } } },
+    { kind: 'block', type: 'g_forever' }, { kind: 'block', type: 'controls_if' }, { kind: 'block', type: 'controls_if', extraState: { hasElse: true } },
+    { kind: 'block', type: 'controls_whileUntil', fields: { MODE: 'UNTIL' } } ] },
+  { kind: 'category', name: 'Sensing', colour: C.sense, contents: [
+    { kind: 'block', type: 'g_holding' }, { kind: 'block', type: 'g_isat' }, { kind: 'block', type: 'g_holding_what' }, { kind: 'block', type: 'g_tool_now' },
+    { kind: 'block', type: 'g_pos' }, { kind: 'block', type: 'g_jointval' } ] },
+  { kind: 'category', name: 'Operators', colour: C.ops, contents: [
+    { kind: 'block', type: 'math_arithmetic' }, { kind: 'block', type: 'math_random_int', inputs: { FROM: { shadow: { type: 'math_number', fields: { NUM: 1 } } }, TO: { shadow: { type: 'math_number', fields: { NUM: 10 } } } } },
+    { kind: 'block', type: 'logic_compare' }, { kind: 'block', type: 'logic_operation' }, { kind: 'block', type: 'logic_negate' },
+    { kind: 'block', type: 'math_number' }, { kind: 'block', type: 'text' }, { kind: 'block', type: 'text_join' } ] },
+  { kind: 'category', name: 'Variables', colour: C.vars, custom: 'VARIABLE' },
+] };
+const theme = Blockly.Theme.defineTheme('gyzmo', {
+  base: Blockly.Themes.Classic,
+  fontStyle: { family: 'Inter, system-ui, sans-serif', weight: '600', size: 12 },
+  componentStyles: { workspaceBackgroundColour: '#FFFFFF', toolboxBackgroundColour: '#F3F1EC', toolboxForegroundColour: '#16161A', flyoutBackgroundColour: '#F8F7F3', flyoutOpacity: 1, scrollbarColour: '#D6D1C6' },
+});
+const ws = Blockly.inject('blocks', { toolbox, renderer: 'zelos', theme, media: 'vendor/blockly/media/', trashcan: true, zoom: { controls: true, wheel: true, startScale: 0.8 }, grid: { spacing: 24, length: 2, colour: '#EEEAE2', snap: true }, move: { scrollbars: true, drag: true, wheel: false } });
+
+// ---------------------------------------------------------------- examples
+const prog = steps => ({ blocks: { languageVersion: 0, blocks: [chainBlocks([{ type: 'g_flag' }, ...steps], 40, 40)] } });
+function chainBlocks(list, x, y) {
+  const [first, ...rest] = list;
+  const b = { ...first }; if (x !== undefined) { b.x = x; b.y = y; }
+  if (rest.length) b.next = { block: chainBlocks(rest) };
+  return b;
+}
+const numIn = n => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
+const EX = {
+  stack: prog([
+    { type: 'g_say', inputs: { T: { shadow: { type: 'text', fields: { TEXT: 'Let’s build a tower!' } } } } },
+    { type: 'g_pick', fields: { O: 'blue block' } }, { type: 'g_place', fields: { P: 'red block' } },
+    { type: 'g_pick', fields: { O: 'yellow block' } }, { type: 'g_place', fields: { P: 'blue block' } },
+    { type: 'g_home' },
+    { type: 'g_say', inputs: { T: { shadow: { type: 'text', fields: { TEXT: 'Tower built!' } } } } },
+  ]),
+  sort: prog([
+    { type: 'g_pick', fields: { O: 'red block' } }, { type: 'g_place', fields: { P: 'bin' } },
+    { type: 'g_pick', fields: { O: 'blue block' } }, { type: 'g_place', fields: { P: 'bin' } },
+    { type: 'g_pick', fields: { O: 'yellow block' } }, { type: 'g_place', fields: { P: 'pad 2' } },
+    { type: 'g_home' },
+  ]),
+  ball: prog([
+    { type: 'g_say', inputs: { T: { shadow: { type: 'text', fields: { TEXT: 'Balls need the V-groove gripper' } } } } },
+    { type: 'g_tool', fields: { T: 'B' } },
+    { type: 'g_pick', fields: { O: 'green ball' } }, { type: 'g_place', fields: { P: 'pad 1' } },
+    { type: 'g_tool', fields: { T: 'A' } }, { type: 'g_home' },
+  ]),
+  wave: prog([
+    { type: 'controls_repeat_ext', inputs: { TIMES: numIn(3), DO: { block: chainBlocks([
+      { type: 'g_joint_to', fields: { J: '0' }, inputs: { D: numIn(25) } },
+      { type: 'g_joint_to', fields: { J: '4' }, inputs: { D: numIn(-20) } },
+      { type: 'g_joint_to', fields: { J: '4' }, inputs: { D: numIn(-95) } },
+      { type: 'g_joint_to', fields: { J: '0' }, inputs: { D: numIn(-25) } }]) } } },
+    { type: 'g_home' },
+    { type: 'g_say', inputs: { T: { shadow: { type: 'text', fields: { TEXT: 'Hello from Gyzmo!' } } } } },
+  ]),
+};
+function load(name) { ws.clear(); Blockly.serialization.workspaces.load(EX[name], ws); }
+load('stack');
+document.getElementById('examples').addEventListener('change', e => { if (e.target.value) { load(e.target.value); e.target.value = ''; } });
+
+// ---------------------------------------------------------------- run buttons
+function codeFor() {
+  G.init(ws);
+  const hats = ws.getTopBlocks(true).filter(b => b.type === 'g_flag');
+  let code = '';
+  for (const h of hats) { const nxt = h.getNextBlock(); if (nxt) code += G.blockToCode(nxt); }
+  return G.finish(code);
+}
+document.getElementById('run').addEventListener('click', () => {
+  const code = codeFor();
+  if (!code.trim()) { document.getElementById('say').textContent = 'Add blocks under “when ⚑ clicked” first.'; return; }
+  window.gyzmo.run(code);
+});
+document.getElementById('stop').addEventListener('click', () => window.gyzmo.stop());
+document.getElementById('reset').addEventListener('click', () => window.gyzmo.reset());
+document.getElementById('speed').addEventListener('change', e => window.gyzmo.setSpeed(+e.target.value));
+addEventListener('load', () => window.gyzmo && window.gyzmo.setSpeed(2));
+</script>
+</body>
+</html>

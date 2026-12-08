@@ -1,8 +1,10 @@
 # Gyzmo website
 
-Static one-page site for Gyzmo, a robot arm kit for teaching robotics.
+Two pages:
 
-Publish with GitHub Pages: Settings → Pages → Source: "Deploy from a branch" → Branch: `main`, folder `/ (root)` → Save.
-The site appears at `https://<your-username>.github.io/<repo-name>/` after a minute or two.
+- `index.html` - the Gyzmo homepage
+- `simulator.html` - the Scratch-style block simulator (3D robot, runs fully in the browser)
 
-To do before launch: set the kit prices (search for `[PRICE]`), the contact email (`[YOUR EMAIL]`), and connect the waitlist form to a form service.
+Folders: `images/`, `video/` (tool-change animation), `sim/` (robot 3D model data), `vendor/` (Blockly and three.js, with their licences).
+
+Publish with GitHub Pages: Settings > Pages > Deploy from a branch > `main` / `(root)`.
