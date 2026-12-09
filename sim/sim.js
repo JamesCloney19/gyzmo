@@ -713,10 +713,20 @@ const loaded = (async () => {
   slotMat = i => mul(T(RACK.xs[i], RACK.y, RACK.z_mate + RACK.Z_MATE), Rx(180));
   for (const [n, meshes] of Object.entries(man.groups)) makeGroup(n, meshes, bin, man.scale);
   groups.base.matrix.identity(); groups.pedestal.matrix.identity(); groups.rack.matrix.identity();
+  // tight collision shapes for the arm: slice each link along its longest side and wrap every slice in its own box
   [['upper_arm', 1], ['forearm_root', 2], ['forearm', 3], ['wrist', 4], ['master', 6]].forEach(([n, frame]) => {
-    const bb = new THREE.Box3(); for (const m of groups[n].children) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox); }
-    const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
-    LINKBOX[n] = { frame, c: c.toArray(), s: sz.toArray() };
+    const pts = [];
+    for (const m of groups[n].children) { const a = m.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) pts.push([a[i], a[i + 1], a[i + 2]]); }
+    const lo = [0, 1, 2].map(k => Math.min(...pts.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...pts.map(p => p[k])));
+    const ax = [0, 1, 2].reduce((b, k) => hi[k] - lo[k] > hi[b] - lo[b] ? k : b, 0);
+    const N = Math.max(1, Math.ceil((hi[ax] - lo[ax]) / 25)), slices = [...Array(N)].map(() => ({ lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }));
+    for (const p of pts) {
+      const sl = slices[Math.min(N - 1, Math.floor((p[ax] - lo[ax]) / (hi[ax] - lo[ax] + 1e-9) * N))];
+      for (let k = 0; k < 3; k++) { sl.lo[k] = Math.min(sl.lo[k], p[k]); sl.hi[k] = Math.max(sl.hi[k], p[k]); }
+    }
+    slices.filter(sl => sl.lo[0] < Infinity).forEach((sl, i) => {
+      LINKBOX[`${n}_${i}`] = { frame, c: [0, 1, 2].map(k => (sl.lo[k] + sl.hi[k]) / 2), s: [0, 1, 2].map(k => Math.max(sl.hi[k] - sl.lo[k], 4)) };
+    });
   });
   const bb = new THREE.Box3().setFromObject(groups.pedestal); BENCH = Math.round(bb.min.z);
   makeWorldVisuals(); makeSolids(); setOpen(30); buildWorld(); placeRobot(); resize();
@@ -752,5 +762,5 @@ window.gyzmo = {
   },
   setSpeed(x) { S.speed = x; },
   resize,
-  _dbg: { PLANLOG, ik, tcpToOrigin, radialX, THREE, chain, DOWN },
+  _dbg: { LINKBOX, scene, camera, controls, renderer, PLANLOG, ik, tcpToOrigin, radialX, THREE, chain, DOWN },
 };
