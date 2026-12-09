@@ -1,1 +1,412 @@
-<!doctype html><meta charset="utf-8"><title>Gyzmo</title><meta http-equiv="refresh" content="0; url=../"><link rel="canonical" href="../"><a href="../">Go to Gyzmo</a>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gyzmo — build a robot arm, then teach it to think</title>
+<meta name="description" content="Gyzmo is a six-joint robot arm kit for secondary school classrooms. Students build it, wire it and program it, from Scratch-style blocks to Python and voice control.">
+<link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/controls/OrbitControls.js":"./vendor/three/OrbitControls.js","cannon-es":"./vendor/cannon/cannon-es.js"}}</script>
+<style>
+/* Gyzmo brand: midnight #1E1233 · black #0E0B12 · yellow #FFC31F · lavender #9B82EA · mist #F1EEF7
+   Display: Unbounded. Text: Rubik. Motif: the code-block notch. */
+:root{--mid:#1E1233;--blk:#0E0B12;--yel:#FFC31F;--lav:#9B82EA;--mist:#F1EEF7;--ink:#0E0B12;--soft:#4B4560}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.6 Rubik,system-ui,sans-serif;overflow-x:clip}
+img,video{max-width:100%;height:auto;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:Unbounded,Rubik,sans-serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,44px);line-height:1.08;font-weight:800}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.band{padding:clamp(64px,9vw,112px) 0}
+.blk{position:relative;display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border-radius:10px;font:600 16px Rubik,sans-serif;text-decoration:none;cursor:pointer;border:0}
+.blk::before{content:"";position:absolute;top:0;left:18px;width:28px;height:7px;border-radius:0 0 7px 7px;background:var(--notch,#1E1233)}
+.y{background:var(--yel);color:var(--blk)}.y:hover{background:#FFD45C}
+.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}.ghost::before{display:none}.ghost:hover{box-shadow:inset 0 0 0 2px var(--yel);color:var(--yel)}
+.dark{background:var(--mid);color:#fff}
+.mist{background:var(--mist)}
+.lead{font-size:19px;color:var(--soft);max-width:560px}
+.dark .lead{color:#CFC6E8}
+.split{display:flex;flex-wrap:wrap;gap:clamp(32px,5vw,72px);align-items:center}
+.split>*{flex:1 1 420px}
+.media{border-radius:18px;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:sticky;top:0;z-index:20;background:var(--mid);border-bottom:1px solid rgba(255,255,255,.08)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;min-height:72px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font:800 22px Unbounded,sans-serif}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.08)}
+.tab{position:relative;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 18px;border-radius:9px;color:#E6E0F5;font:600 15px Rubik,sans-serif;text-decoration:none}
+.tab:hover{color:#fff;background:rgba(255,255,255,.08)}
+.tab[aria-current="page"]{background:var(--yel);color:var(--blk)}
+.tab[aria-current="page"]::before{content:"";position:absolute;top:0;left:14px;width:20px;height:5px;border-radius:0 0 5px 5px;background:var(--mid)}
+.navcta{min-height:44px;padding:0 18px;font-size:15px}
+body.in-sim .navcta{visibility:hidden}
+body.in-sim .nav .wrap{max-width:none;padding:0 18px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:700px){.navcta{display:none}.nav .wrap{min-height:64px}.tab{padding:0 14px}}
+</style>
+<header class="nav">
+<div class="wrap">
+<a class="logo" href="#home" aria-label="Gyzmo home"><img src="images/favicon.svg" alt="" width="30" height="30">gyzmo</a>
+<nav class="tabs" aria-label="Pages">
+<a class="tab" id="tab-home" href="#home" aria-current="page">Home</a>
+<a class="tab" id="tab-sim" href="#simulator"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1v14M3 2h9l-2 3.5 2 3.5H3" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Simulator</a>
+</nav>
+<a class="blk y navcta" href="#pilot">Join the pilot</a>
+</div>
+</header>
+<main id="home">
+<style>
+.hero{padding:clamp(48px,7vw,96px) 0 clamp(56px,7vw,96px)}
+.hero .split{align-items:center}
+.hero h1{font-size:clamp(38px,6vw,72px);line-height:1;font-weight:800;color:#fff;margin:0 0 22px}
+.hero h1 em{font-style:normal;color:var(--yel)}
+.hero .for{font-size:15px;color:#BEB3DD;margin:0 0 18px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.hero .note{margin:18px 0 0;font-size:14px;color:#9F93C2}
+.shot{border-radius:20px;overflow:hidden;background:var(--mist)}
+</style>
+<section class="dark hero">
+<div class="wrap split">
+<div>
+<p class="for">A robot arm kit for secondary schools</p>
+<h1>Build a robot arm. Then teach it to <em>think.</em></h1>
+<p class="lead">Gyzmo is a real six-joint arm with real gearboxes, motors and code. Your class puts it together, wires it up and programs it, first with blocks and then in Python.</p>
+<div class="cta">
+<a class="blk y" href="#simulator"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1v14M3 2h9l-2 3.5 2 3.5H3" fill="#0E0B12" stroke="#0E0B12" stroke-width="1.6" stroke-linejoin="round"/></svg>Try the simulator</a>
+<a class="blk ghost" href="#learn">How it works</a>
+</div>
+<p class="note">The simulator runs in your browser. No account, nothing to install.</p>
+</div>
+<img class="shot" src="images/hero.jpg" width="1300" height="1040" alt="Gyzmo with its yellow arm and purple base, lowering onto its second gripper in the tool rack">
+</div>
+</section>
+
+<style>
+.learn{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px 64px;align-items:start}
+.learn .intro{position:sticky;top:110px}
+@media(max-width:900px){.learn{grid-template-columns:1fr}.learn .intro{position:static}}
+.stack{display:flex;flex-direction:column}
+.step{position:relative;border-radius:12px;padding:26px 30px 28px}
+.step+.step{margin-top:-2px}
+.step::before{content:"";position:absolute;top:0;left:30px;width:40px;height:9px;border-radius:0 0 9px 9px}
+.step::after{content:"";position:absolute;bottom:-9px;left:30px;width:40px;height:9px;border-radius:0 0 9px 9px;background:inherit;z-index:1}
+.step h3{font-size:24px;font-weight:800;margin:0 0 8px}
+.step p{margin:0;max-width:600px}
+.step .covers{margin-top:12px;font-size:15px;opacity:.85}
+.s1{background:var(--yel);color:var(--blk)}.s1::before{background:#fff}
+.s2{background:var(--mid);color:#fff}.s2::before{background:var(--yel)}
+.s3{background:var(--lav);color:#fff}.s3::before{background:var(--mid)}
+</style>
+<section id="learn" class="band">
+<div class="wrap learn">
+<div class="intro">
+<h2>One project that snaps together like code.</h2>
+<p class="lead">Each stage is a block. A class can stop after building, or stack all three and finish with an arm that follows spoken instructions.</p>
+</div>
+<div class="stack">
+<div class="step s1"><h3>Build the arm</h3><p>Students assemble printed gearboxes that turn a fast motor into slow, strong movement, and work out why the arm can hold 2 kg.</p><p class="covers">Covers gear ratios, torque, bearings and belts, counterbalancing.</p></div>
+<div class="step s2"><h3>Wire the brain</h3><p>Every wire has a job: motor drivers, an Arduino controller, a Raspberry Pi and a touchscreen, all inside the base.</p><p class="covers">Covers stepper motors, microcontrollers, sensors, emergency stops.</p></div>
+<div class="step s3"><h3>Code it</h3><p>Start with drag-and-drop blocks. Move on to Python that plans a pick-and-place, then add voice commands that run on the robot itself.</p><p class="covers">Covers coordinates, kinematics, Python, speech recognition.</p></div>
+</div>
+</div>
+</section>
+
+<style>
+.split p{color:var(--soft)}
+.dark .split p{color:#CFC6E8}
+.split h2{margin-bottom:16px}
+</style>
+<section id="robot" class="band mist">
+<div class="wrap split">
+<video class="media" src="video/gyzmo_tool_change.mp4" poster="images/video_poster.jpg" autoplay muted loop playsinline width="960" height="720" aria-label="Animation: Gyzmo parks gripper A in its rack and picks up gripper B"></video>
+<div>
+<h2>It changes its own hands.</h2>
+<p>Like a CNC machine swapping drill bits, Gyzmo parks one gripper in its rack, locks onto the other and carries on. The flat gripper handles blocks and boxes. The V-groove gripper holds pens, rods and balls.</p>
+<p>The fitting is a standard robot flange, so students can design and 3D-print their own tools.</p>
+</div>
+</div>
+</section>
+
+<section id="sim-promo" class="band dark">
+<div class="wrap split">
+<div>
+<h2>Program it before you build it.</h2>
+<p>Snap Scratch-style blocks together and a 3D Gyzmo carries them out. Stack blocks, sort them into a bin, swap grippers, or pour water from a jug into a cup. Several scripts can run at once, just like in Scratch.</p>
+<p>The physics is real: let go of a block in mid-air and it falls, knock a tower and it topples, tip the jug too far and the water goes everywhere.</p>
+<p style="margin-top:28px"><a class="blk y" href="#simulator" style="--notch:#1E1233">Open the simulator</a></p>
+</div>
+<a href="#simulator" class="media" style="display:block"><img src="images/simulator.jpg" width="2160" height="1290" loading="lazy" alt="The Gyzmo simulator: code blocks on the left, the 3D arm on the right"></a>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>“Gyzmo, pour the water into the cup.”</h2>
+<p>Say it, and Gyzmo does it. A Raspberry Pi in the base listens, works out what you meant and plans every move: lift the jug, carry it level so nothing spills, then tip it slowly over the cup. No cloud account needed.</p>
+<p>The AI can only choose from checked skills like move, pick, place and change tool, so a misheard word never turns into a wild swing.</p>
+</div>
+<img class="media" src="images/pour.jpg" width="1600" height="1200" loading="lazy" alt="Gyzmo holding a jug of water in mid-air, tipping it over an empty cup">
+</div>
+</section>
+
+<style>
+.specs{background:var(--blk);color:#fff}
+.specs .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:40px 64px}
+@media(max-width:900px){.specs .wrap{grid-template-columns:1fr}}
+.specs p{color:#BDB6CC}
+.spec{width:100%;border-collapse:collapse;font-size:16px}
+.spec th,.spec td{text-align:left;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.12);vertical-align:top}
+.spec th{width:38%;font-weight:500;color:#9F93C2;padding-right:20px}
+.spec td{font-variant-numeric:tabular-nums}
+</style>
+<section class="band specs" id="specs">
+<div class="wrap">
+<div>
+<h2>Built for a classroom, not a factory floor.</h2>
+<p>It's a real machine, so it has real safety features, and we say plainly that it's for ages 12 and up with a teacher in the room.</p>
+</div>
+<table class="spec">
+<tr><th scope="row">Joints</th><td>6, driven by stepper motors through printed cycloidal gearboxes</td></tr>
+<tr><th scope="row">Reach</th><td>750 mm from the centre of the base</td></tr>
+<tr><th scope="row">Payload</th><td>2 kg</td></tr>
+<tr><th scope="row">Grippers</th><td>Flat jaw and V-groove, swapped automatically from a rack</td></tr>
+<tr><th scope="row">Brains</th><td>Arduino-compatible motion controller and a Raspberry Pi 5</td></tr>
+<tr><th scope="row">Safety</th><td>Emergency stop on the front panel, brake on the elbow so the arm holds still when off, covers over belts and gears</td></tr>
+<tr><th scope="row">Programming</th><td>Blocks, Python, or spoken commands</td></tr>
+</table>
+</div>
+</section>
+
+<style>
+.cmp{width:100%;border-collapse:collapse;margin-top:40px;font-size:16px;background:#fff;border-radius:16px;overflow:hidden}
+.cmp th,.cmp td{padding:16px 20px;text-align:left;border-bottom:1px solid #E6E0F2;vertical-align:top}
+.cmp thead th{vertical-align:bottom;background:#fff;font-weight:600}
+.cmp thead th b{display:block;font:800 30px Unbounded,sans-serif;margin-top:6px}
+.cmp thead th small{display:block;font-weight:400;color:var(--soft);font-size:14px;margin-top:4px}
+.cmp .rec{background:var(--mid);color:#fff}
+.cmp td.rec{background:#2A1C45}
+.cmp tbody th{font-weight:500;color:var(--soft);width:30%}
+.cmp td{text-align:center}
+.cmp tbody tr:last-child>*{border-bottom:0}
+.yes{color:#2E7D4F;font-weight:700}.cmp td.rec .yes{color:var(--yel)}
+.no{color:#B3ABC6}
+.cmpwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+</style>
+<section id="kits" class="band mist">
+<div class="wrap">
+<h2>Pick how much you build.</h2>
+<p class="lead">Schools with a 3D printer can print the parts as a class project. Everyone else starts with the parts in the box. Prices include VAT.</p>
+<div class="cmpwrap">
+<table class="cmp">
+<thead><tr><th scope="col"><span class="sr">What's included</span></th>
+<th scope="col">Design files<b>€59</b><small>You print and source</small></th>
+<th scope="col" class="rec">Classroom kit<b>€1,699</b><small style="color:#CFC6E8">Our pick for schools</small></th>
+<th scope="col">Built and tested<b>€3,999</b><small>Ready on day one</small></th></tr></thead>
+<tbody>
+<tr><th scope="row">Print-ready files and build guide</th><td><span class="yes">✓</span></td><td class="rec"><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr>
+<tr><th scope="row">Motors, boards, bearings and screws</th><td><span class="no">–</span></td><td class="rec"><span class="yes">✓</span></td><td><span class="yes">✓</span></td></tr>
+<tr><th scope="row">Both grippers and the tool rack</th><td><span class="no">Files only</span></td><td class="rec">Hardware, you print</td><td><span class="yes">✓</span></td></tr>
+<tr><th scope="row">Assembled and calibrated</th><td><span class="no">–</span></td><td class="rec"><span class="no">–</span></td><td><span class="yes">✓</span></td></tr>
+<tr><th scope="row">Printing time</th><td>150–200 h</td><td class="rec">150–200 h</td><td>None</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<style>
+.faq{display:flex;flex-wrap:wrap;gap:40px}
+.faq h2{flex:1 1 280px}
+.faq .qs{flex:2 1 520px}
+.faq details{border-top:1px solid #D9D2EA;padding:20px 0}
+.faq details:last-child{border-bottom:1px solid #D9D2EA}
+.faq summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:12px;height:12px;margin-top:6px;border-right:2.5px solid var(--mid);border-bottom:2.5px solid var(--mid);transform:rotate(45deg);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(-135deg);margin-top:10px}
+.faq details p{margin:10px 0 0;color:var(--soft)}
+</style>
+<section id="faq" class="band">
+<div class="wrap faq">
+<h2>Questions teachers ask</h2>
+<div class="qs">
+<details open><summary>Do students need to know how to code?</summary><p>No. They can move it from the touchscreen on day one, use blocks next, and switch to Python when they're ready.</p></details>
+<details><summary>Which year groups is it for?</summary><p>It suits Transition Year projects, coding clubs and senior classes studying computer science or engineering. Younger students can use the simulator and the blocks.</p></details>
+<details><summary>What printer do we need?</summary><p>One with a 300 × 300 mm bed that can print carbon-fibre nylon, such as the Creality K2 Pro. Allow about 150–200 hours of printing.</p></details>
+<details><summary>How long does the build take?</summary><p>About 45–65 hours of hands-on assembly, which spreads well across a term of weekly sessions.</p></details>
+<details><summary>Does voice control need the internet?</summary><p>No. Speech and the AI model run on the Raspberry Pi in the base. You can connect a cloud model later for faster answers.</p></details>
+</div>
+</div>
+</section>
+
+<style>
+.pilot{background:var(--mid);color:#fff}
+.pilot .wrap{display:flex;flex-wrap:wrap;gap:28px 48px;align-items:center;justify-content:space-between}
+.pilot form{flex:1 1 380px;display:flex;flex-wrap:wrap;gap:10px}
+.pilot input{flex:1 1 220px;font:inherit;font-size:16px;padding:0 18px;min-height:52px;border:0;border-radius:10px;background:#fff;color:var(--blk)}
+.pilot input:focus{outline:3px solid var(--yel);outline-offset:2px}
+.pilot .note{flex-basis:100%;margin:0;font-size:14px;min-height:20px;color:#CFC6E8}
+.pilot p{color:#CFC6E8}
+</style>
+<section id="pilot" class="band pilot">
+<div class="wrap">
+<div style="flex:1 1 420px">
+<h2>Bring Gyzmo to your school.</h2>
+<p style="margin:12px 0 0">The first pilot kits go to a small group of schools. Leave an email and we'll be in touch.</p>
+</div>
+<form id="pilot-form">
+<label for="em" class="sr">School email</label>
+<input id="em" type="email" required placeholder="you@school.ie" autocomplete="email">
+<button class="blk y" type="submit" style="--notch:#1E1233">Join the pilot</button>
+<p class="note" id="pilot-note" role="status"></p>
+</form>
+</div>
+</section>
+</main>
+
+<style>
+#sim{--barh:60px;background:#fff}
+#sim[hidden]{display:none}
+.simbar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:9px 18px;background:#170D28;color:#fff;min-height:var(--barh)}
+.simbar h1{font:800 17px Unbounded,sans-serif;margin:0;color:#fff}
+.simbar h1 span{font:400 14px Rubik,sans-serif;color:#BEB3DD;margin-left:10px}
+.simctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.simctl button,.simctl select{position:relative;font:600 14px Rubik,sans-serif;border-radius:8px;border:0;background:rgba(255,255,255,.1);color:#fff;padding:0 14px;cursor:pointer;min-height:42px}
+.simctl select option{color:var(--blk)}
+.simctl button:hover:not(:disabled),.simctl select:hover{background:rgba(255,255,255,.18)}
+.simctl button:disabled{opacity:.4;cursor:default}
+#run{background:var(--yel);color:var(--blk);display:flex;align-items:center;gap:8px;padding:0 22px}
+#run::before{content:"";position:absolute;top:0;left:14px;width:22px;height:6px;border-radius:0 0 6px 6px;background:#170D28}
+#run:hover:not(:disabled){background:#FFD45C}
+#stop:not(:disabled){background:#E5484D}
+.simmain{display:flex;height:calc(100vh - 72px - var(--barh));height:calc(100dvh - 72px - var(--barh));min-height:560px}
+#blocks{flex:1 1 55%;min-width:0;position:relative}
+.side{flex:1 1 45%;min-width:0;display:flex;flex-direction:column;background:var(--mist)}
+#view{flex:1 1 auto;position:relative;min-height:280px}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:500;color:#5A4F78;text-align:center;padding:20px}
+#toast{position:absolute;left:16px;right:16px;bottom:16px;padding:12px 16px;border-radius:10px;background:var(--mid);color:#fff;font-size:14px;display:none}
+#toast.err{background:#C2283A}
+.panel{background:var(--blk);padding:12px}
+.screen{padding:12px 14px;border-radius:10px;background:#1A1426;color:#fff;font-size:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;font-variant-numeric:tabular-nums}
+.screen .say{grid-column:1/-1;color:var(--yel);font-weight:500;min-height:21px}
+.screen .k{color:#9A8FB8;font-size:12px;display:block}
+.joints{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:8px}
+.joints div{background:#1A1426;color:#fff;border-radius:8px;padding:6px 4px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.joints div span{display:block;color:var(--lav);font-size:11px;font-weight:600}
+.blocklyTreeLabel,.blocklyToolboxCategoryLabel{font-family:Rubik,sans-serif!important;font-weight:500!important}
+body.in-sim #foot{display:none}
+@media (max-width:860px){.simmain{flex-direction:column;height:auto}.side{order:-1}#view{height:44vh;flex:none}#blocks{height:72vh;flex:none}.simbar h1 span{display:none}}
+</style>
+<section id="sim" hidden aria-labelledby="sim-title">
+<div class="simbar">
+<h1 id="sim-title">Simulator<span>Snap blocks together, then press Run.</span></h1>
+<div class="simctl">
+<label for="examples" class="sr">Load an example</label>
+<select id="examples">
+<option value="">Load an example…</option>
+<option value="stack">Stack the blocks</option>
+<option value="sort">Sort into the bin</option>
+<option value="ball">Swap grippers, grab the ball</option>
+<option value="pour">Pour water into the cup</option>
+<option value="drop">Drop a block (gravity!)</option>
+<option value="wave">Wave hello</option>
+</select>
+<label for="speed" class="sr">Simulation speed</label>
+<select id="speed"><option value="1">1× speed</option><option value="2" selected>2× speed</option><option value="4">4× speed</option></select>
+<button id="reset" type="button">Reset</button>
+<button id="stop" type="button" disabled>Stop</button>
+<button id="run" type="button" disabled><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1v14M3 2h9l-2 3.5 2 3.5H3" fill="#0E0B12" stroke="#0E0B12" stroke-width="1.6" stroke-linejoin="round"/></svg>Run</button>
+</div>
+</div>
+<div class="simmain">
+<div id="blocks"></div>
+<div class="side">
+<div id="view"><div id="loading">Loading the robot…</div><div id="toast" role="status"></div></div>
+<div class="panel">
+<div class="screen" aria-live="polite">
+<div class="say" id="say">Ready. Snap blocks under “when ⚑ clicked”, then press Run.</div>
+<div><span class="k">TOOL</span><span id="s-tool">Gripper A</span></div>
+<div><span class="k">HOLDING</span><span id="s-hold">nothing</span></div>
+<div><span class="k">GRIPPER</span><span id="s-open">30 mm</span></div>
+<div><span class="k">X</span><span id="s-x">0</span></div>
+<div><span class="k">Y</span><span id="s-y">0</span></div>
+<div><span class="k">Z</span><span id="s-z">0</span></div>
+</div>
+<div class="joints" id="joints"></div>
+</div>
+</div>
+</div>
+</section>
+
+<style>
+footer{background:var(--blk);color:#BDB6CC;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding-top:36px;padding-bottom:36px}
+footer a{text-decoration:none}footer a:hover{color:var(--yel)}
+</style>
+<footer id="foot">
+<div class="wrap">
+<div><b style="font-family:Unbounded,sans-serif;color:#fff">gyzmo</b> · Designed in Ireland</div>
+<div style="display:flex;gap:22px;flex-wrap:wrap"><a href="#simulator">Simulator</a><a href="#kits">Kits</a><a href="#faq">FAQ</a><a href="mailto:hello@gyzmo.ie">hello@gyzmo.ie</a></div>
+</div>
+</footer>
+
+<script>
+{
+  const f = document.getElementById('pilot-form'), n = document.getElementById('pilot-note');
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = document.getElementById('em').value.trim();
+    location.href = 'mailto:hello@gyzmo.ie?subject=' + encodeURIComponent('Gyzmo pilot') + '&body=' + encodeURIComponent('Please add ' + v + ' to the Gyzmo pilot list.');
+    n.textContent = 'Your email app should open with the message ready to send.';
+  });
+}
+</script>
+<script>
+// one page, two tabs: Home and Simulator (the simulator loads the first time it is opened)
+{
+  const home = document.getElementById('home'), sim = document.getElementById('sim');
+  const tabHome = document.getElementById('tab-home'), tabSim = document.getElementById('tab-sim');
+  let started = null;
+  const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Could not load ' + src)); document.head.appendChild(s); });
+  function startSim() {
+    if (started) return started;
+    started = (async () => {
+      for (const src of ['vendor/blockly/blockly_compressed.js', 'vendor/blockly/blocks_compressed.js', 'vendor/blockly/javascript_compressed.js', 'vendor/blockly/en.js', 'sim/blocks.js']) await loadScript(src);
+      await import('./sim/sim.js');
+      window.gyzmo.setSpeed(+document.getElementById('speed').value);
+    })().catch(e => { console.error(e); const l = document.getElementById('loading'); if (l) l.textContent = 'The simulator could not load. Check your connection and refresh the page.'; });
+    return started;
+  }
+  function route() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    const inSim = h === 'simulator';
+    home.hidden = inSim; sim.hidden = !inSim;
+    document.body.classList.toggle('in-sim', inSim);
+    tabHome.toggleAttribute('aria-current', !inSim); tabSim.toggleAttribute('aria-current', inSim);
+    if (!inSim) tabHome.setAttribute('aria-current', 'page'); else tabSim.setAttribute('aria-current', 'page');
+    document.title = inSim ? 'Gyzmo simulator — program the arm with blocks' : 'Gyzmo — build a robot arm, then teach it to think';
+    if (inSim) {
+      window.scrollTo(0, 0);
+      startSim().then(() => { window.gyzmoBlocks && window.gyzmoBlocks.resize(); window.gyzmo && window.gyzmo.resize(); });
+    } else {
+      const t = h && h !== 'home' && document.getElementById(h);
+      if (t) requestAnimationFrame(() => t.scrollIntoView()); else window.scrollTo(0, 0);
+    }
+  }
+  addEventListener('hashchange', route);
+  route();
+  window.gyzmoStartSim = startSim;
+}
+</script>
+</body>
+</html>
